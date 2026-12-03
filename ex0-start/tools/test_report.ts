@@ -10,6 +10,8 @@
 //
 // You never need to edit this file.
 
+import { fromFileUrl } from "@std/path";
+
 export type Status = "pass" | "fail" | "skip";
 
 export interface TestResult {
@@ -64,7 +66,7 @@ async function denoOutput(root: URL, args: string[]): Promise<{ ok: boolean; out
 
 // Makes file:///full/path/to/project/src/x.ts:3:5 read as src/x.ts:3:5
 function relative(root: URL, text: string): string {
-  return text.replaceAll(root.href, "").replaceAll(decodeURIComponent(root.pathname), "");
+  return text.replaceAll(root.href, "").replaceAll(fromFileUrl(root), ""); // fromFileUrl: C:\... on Windows
 }
 
 // Deno runs each @example code block in a doc comment as a test of its own, named after the file and the
@@ -496,7 +498,7 @@ export async function runTests(root: URL, check?: CheckResult): Promise<Report> 
     ? relative(root, test.err).trim()
     : undefined;
 
-  const project = decodeURIComponent(root.pathname).split("/").filter(Boolean).pop() ?? "project";
+  const project = fromFileUrl(root).split(/[\\/]/).filter(Boolean).pop() ?? "project";
   const report: Report = {
     when: new Date().toLocaleString(),
     project,

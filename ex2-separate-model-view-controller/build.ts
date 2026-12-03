@@ -10,6 +10,7 @@
 //
 // You never need to edit this file.
 
+import { fromFileUrl } from "@std/path";
 import { runTests, typeCheck } from "./tools/test_report.ts";
 
 const ROOT_DIR = new URL("./", import.meta.url);
@@ -139,7 +140,18 @@ async function watch(): Promise<void> {
 
   // One save often fires several events (and editors may write several files at once), so wait until
   // things have been quiet for a moment before building.
-  const paths = WATCHED_DIRS.map((dir) => decodeURIComponent(new URL(dir, ROOT_DIR).pathname));
+  //
+  // fromFileUrl turns the file:// URL into a real path on every system ("C:\..." on Windows, "/Users/..." on a
+  // Mac). Folders that don't exist (e.g. an empty folder git didn't keep) are skipped, because Deno.watchFs
+  // refuses to watch a missing path on Windows.
+  const paths = WATCHED_DIRS.map((dir) => fromFileUrl(new URL(dir, ROOT_DIR))).filter((path) => {
+    try {
+      return Deno.statSync(path).isDirectory;
+    } catch {
+      console.log(`Not watching ${path} (folder not found)`);
+      return false;
+    }
+  });
   for await (const event of Deno.watchFs(paths)) {
     if (event.kind === "access" || event.paths.every((path) => path.endsWith(".DS_Store"))) continue;
     clearTimeout(timer);
